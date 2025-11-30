@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Modal, Image, Linking, Alert } from 'react-native';
+// UUSI: Tuodaan muistityökalu
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // --- DATA ---
 const NEWS_ITEMS = [
@@ -8,7 +10,6 @@ const NEWS_ITEMS = [
   { id: 2, title: 'VOITA UUSI KARAMBIT! (Mainos)', source: 'SkinsMarket', time: 'Sponsoroitu', image: 'https://placehold.co/600x400/2a1a1a/ffd700?text=SKINS', isAd: true, url: 'https://csgostash.com/' },
 ];
 
-// --- APUFUNKTIOT ---
 const getFaceitLevel = (elo) => {
   if (elo >= 2001) return { level: 10, color: '#FE1F00' };
   if (elo >= 1701) return { level: 8, color: '#FF5500' };
@@ -39,7 +40,6 @@ const LoginScreen = ({ onLogin }) => (
   </View>
 );
 
-// NOTIFICATION MODAL (UUSI)
 const NotificationModal = ({ visible, onClose, notifications }) => (
   <Modal animationType="fade" transparent={true} visible={visible} onRequestClose={onClose}>
     <TouchableOpacity style={styles.modalOverlay} onPress={onClose} activeOpacity={1}>
@@ -51,11 +51,7 @@ const NotificationModal = ({ visible, onClose, notifications }) => (
           <ScrollView>
             {notifications.slice().reverse().map((item) => (
               <View key={item.id} style={styles.notifItem}>
-                <View style={[styles.notifIcon, 
-                  item.type === 'success' ? {backgroundColor: '#00C853'} : 
-                  item.type === 'coach' ? {backgroundColor: '#3d5afe'} :
-                  item.type === 'friend' ? {backgroundColor: '#ff9800'} : {backgroundColor: '#555'}
-                ]}>
+                <View style={[styles.notifIcon, item.type === 'success' ? {backgroundColor: '#00C853'} : item.type === 'coach' ? {backgroundColor: '#3d5afe'} : item.type === 'friend' ? {backgroundColor: '#ff9800'} : {backgroundColor: '#555'}]}>
                   <Text style={{fontSize: 12}}>{item.type === 'success' ? '🏆' : item.type === 'coach' ? '🤖' : item.type === 'friend' ? '👥' : 'ℹ️'}</Text>
                 </View>
                 <View style={{flex: 1}}>
@@ -71,7 +67,6 @@ const NotificationModal = ({ visible, onClose, notifications }) => (
   </Modal>
 );
 
-// PROFIILI MODAL (Sisältää nyt XP ja Level tiedot)
 const ProfileModal = ({ visible, onClose, onLogout, myData, appStats }) => (
   <Modal animationType="slide" transparent={true} visible={visible} onRequestClose={onClose}>
     <View style={styles.modalOverlay}>
@@ -80,26 +75,17 @@ const ProfileModal = ({ visible, onClose, onLogout, myData, appStats }) => (
         {myData && (
            <View style={styles.profileInfo}>
              <View style={styles.avatarCircle}><Text style={styles.avatarText}>{myData.nickname.charAt(0)}</Text></View>
-             <View>
-               <Text style={styles.profileName}>{myData.nickname}</Text>
-               <Text style={styles.profileStatus}>{myData.elo} ELO</Text>
-             </View>
+             <View><Text style={styles.profileName}>{myData.nickname}</Text><Text style={styles.profileStatus}>{myData.elo} ELO</Text></View>
            </View>
         )}
-        
-        {/* APP LEVEL SYSTEM */}
         <View style={styles.xpContainer}>
           <View style={{flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5}}>
             <Text style={styles.xpLabel}>COACH LEVEL {appStats.level}</Text>
             <Text style={styles.xpLabel}>{appStats.xp} / {appStats.nextLevelXp} XP</Text>
           </View>
-          <View style={styles.xpBarBg}>
-            <View style={[styles.xpBarFill, {width: `${(appStats.xp / appStats.nextLevelXp) * 100}%`}]} />
-          </View>
+          <View style={styles.xpBarBg}><View style={[styles.xpBarFill, {width: `${Math.min((appStats.xp / appStats.nextLevelXp) * 100, 100)}%`}]} /></View>
         </View>
-
         <View style={styles.divider} />
-        <TouchableOpacity style={styles.menuItem} onPress={() => Alert.alert('Friends', 'Kaverilista tulossa pian!')}><Text style={styles.menuText}>👥  Kaverit (Coming Soon)</Text></TouchableOpacity>
         <TouchableOpacity style={styles.menuItem} onPress={onLogout}><Text style={styles.logoutText}>Kirjaudu ulos</Text></TouchableOpacity>
         <TouchableOpacity style={styles.closeButton} onPress={onClose}><Text style={styles.closeButtonText}>Sulje</Text></TouchableOpacity>
       </View>
@@ -123,7 +109,6 @@ const CelebrationModal = ({ visible, onClose, title, message, reward }) => (
   </Modal>
 );
 
-// STATS VIEW
 const StatsView = ({ myData, searchedData, searchName, setSearchName, fetchCompareData, loading, addRecommendationToDrills, clearSearch, aiDrillAdded, simulateMatch }) => {
   const myLevel = myData ? getFaceitLevel(myData.elo) : null;
   const analysis = myData ? analyzePerformance(myData) : null;
@@ -134,9 +119,7 @@ const StatsView = ({ myData, searchedData, searchName, setSearchName, fetchCompa
     <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <View style={styles.searchRow}>
         <TextInput style={styles.inputSmall} placeholder="Vertaa pelaajaan..." placeholderTextColor="#666" onChangeText={setSearchName} value={searchName} returnKeyType="search" onSubmitEditing={fetchCompareData} />
-        <TouchableOpacity style={styles.buttonSmall} onPress={fetchCompareData}>
-          {loading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.buttonTextSmall}>VERTAA</Text>}
-        </TouchableOpacity>
+        <TouchableOpacity style={styles.buttonSmall} onPress={fetchCompareData}>{loading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.buttonTextSmall}>VERTAA</Text>}</TouchableOpacity>
         {searchedData && (<TouchableOpacity style={styles.clearButton} onPress={clearSearch}><Text style={styles.clearButtonText}>X</Text></TouchableOpacity>)}
       </View>
 
@@ -144,9 +127,7 @@ const StatsView = ({ myData, searchedData, searchName, setSearchName, fetchCompa
         <View style={styles.compareContainer}>
           <Text style={styles.compareHeader}>HEAD TO HEAD</Text>
           <View style={styles.compareRowHeader}>
-            <Text style={[styles.compareName, {textAlign: 'left', color: '#ff5500'}]}>MINÄ</Text>
-            <Text style={styles.compareLabel}>VS</Text>
-            <Text style={[styles.compareName, {textAlign: 'right'}]}>{searchedData.nickname}</Text>
+            <Text style={[styles.compareName, {textAlign: 'left', color: '#ff5500'}]}>MINÄ</Text><Text style={styles.compareLabel}>VS</Text><Text style={[styles.compareName, {textAlign: 'right'}]}>{searchedData.nickname}</Text>
           </View>
           <View style={styles.compareRow}><Text style={[styles.compareValue, {color: getColor(myData.elo, searchedData.elo)}]}>{myData.elo}</Text><Text style={styles.compareLabelSmall}>ELO</Text><Text style={[styles.compareValue, {textAlign: 'right', color: getColor(searchedData.elo, myData.elo)}]}>{searchedData.elo}</Text></View>
           <View style={styles.compareRow}><Text style={[styles.compareValue, {color: getColor(myData.kd, searchedData.kd)}]}>{myData.kd}</Text><Text style={styles.compareLabelSmall}>K/D</Text><Text style={[styles.compareValue, {textAlign: 'right', color: getColor(searchedData.kd, myData.kd)}]}>{searchedData.kd}</Text></View>
@@ -196,7 +177,6 @@ const StatsView = ({ myData, searchedData, searchName, setSearchName, fetchCompa
   );
 };
 
-// TRAINING VIEW
 const TrainingView = ({ drills, completedDrills, toggleDrill, newDrillTitle, setNewDrillTitle, addNewDrill }) => {
   const [expandedDrill, setExpandedDrill] = useState(null);
   const handleDrillPress = (id) => (expandedDrill === id ? setExpandedDrill(null) : setExpandedDrill(id));
@@ -231,7 +211,6 @@ const TrainingView = ({ drills, completedDrills, toggleDrill, newDrillTitle, set
   );
 };
 
-// NEWS VIEW
 const NewsView = () => {
   const handleNewsPress = (url) => Linking.openURL(url);
   return (
@@ -262,21 +241,63 @@ export default function App() {
   const [notifVisible, setNotifVisible] = useState(false);
   const [celebrationData, setCelebrationData] = useState({ title: '', message: '', reward: '' });
 
-  // Data
+  // Data & State
+  const [appStats, setAppStats] = useState({ level: 1, xp: 0, nextLevelXp: 100 });
   const [myProfileData, setMyProfileData] = useState(null);
   const [searchedProfileData, setSearchedProfileData] = useState(null);
   const [searchName, setSearchName] = useState('');
   const [loading, setLoading] = useState(false);
-  
-  // Gamification & Notifications
-  const [appStats, setAppStats] = useState({ level: 1, xp: 0, nextLevelXp: 100 });
   const [notifications, setNotifications] = useState([]);
   const [drills, setDrills] = useState([{ id: 1, title: 'Mirage Smoke Lineups', type: 'UTILITY', duration: '30 min', videoQuery: 'mirage smokes cs2' }]);
   const [completedDrills, setCompletedDrills] = useState([]);
   const [newDrillTitle, setNewDrillTitle] = useState('');
   const [aiDrillAdded, setAiDrillAdded] = useState(false);
 
-  // --- HELPERS ---
+  // --- PERSISTENCE (MUISTI) ---
+  
+  // 1. LATAUS (Kun sovellus käynnistyy)
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const savedStats = await AsyncStorage.getItem('appStats');
+        const savedDrills = await AsyncStorage.getItem('completedDrills');
+        const savedProfile = await AsyncStorage.getItem('myProfileData');
+        const savedCustomDrills = await AsyncStorage.getItem('customDrills');
+        
+        if (savedStats) setAppStats(JSON.parse(savedStats));
+        if (savedDrills) setCompletedDrills(JSON.parse(savedDrills));
+        if (savedProfile) {
+          setMyProfileData(JSON.parse(savedProfile));
+          setIsLoggedIn(true); // Kirjaa sisään automaattisesti jos profiili löytyy
+        }
+        if (savedCustomDrills) setDrills(JSON.parse(savedCustomDrills));
+
+      } catch (e) {
+        console.log('Virhe ladatessa tietoja');
+      }
+    };
+    loadData();
+  }, []);
+
+  // 2. TALLENNUS (Aina kun tärkeä data muuttuu)
+  useEffect(() => {
+    const saveData = async () => {
+      try {
+        await AsyncStorage.setItem('appStats', JSON.stringify(appStats));
+        await AsyncStorage.setItem('completedDrills', JSON.stringify(completedDrills));
+        await AsyncStorage.setItem('customDrills', JSON.stringify(drills));
+        if (myProfileData) {
+          await AsyncStorage.setItem('myProfileData', JSON.stringify(myProfileData));
+        }
+      } catch (e) {
+        console.log('Virhe tallennuksessa');
+      }
+    };
+    saveData();
+  }, [appStats, completedDrills, myProfileData, drills]);
+
+  // --- LOGIIKKA ---
+
   const addNotification = (message, type) => {
     const newNotif = { id: Date.now(), message, type, time: 'Juuri nyt' };
     setNotifications(prev => [...prev, newNotif]);
@@ -291,9 +312,7 @@ export default function App() {
       if (newXp >= newNextXp) {
         newLevel += 1;
         newXp = newXp - newNextXp;
-        newNextXp = Math.floor(newNextXp * 1.2); // Taso vaikeutuu
-        
-        // Level Up -ilmoitus
+        newNextXp = Math.floor(newNextXp * 1.2);
         addNotification(`LEVEL UP! Olet nyt tasolla ${newLevel}`, 'success');
         setCelebrationData({ title: 'LEVEL UP!', message: `Saavutit tason ${newLevel}. Olet matkalla huipulle.`, reward: 'Palkinto: Premium Badge' });
         setCelebrationVisible(true);
@@ -305,12 +324,16 @@ export default function App() {
   const handleLogin = () => {
     setMyProfileData({ nickname: 'PlayerOne', elo: 1520, trends: { elo: 'steady', kd: 'steady' }, kd: "1.05", winRate: 50, sprayControl: 42, crosshairPlacement: 12 });
     setIsLoggedIn(true);
-    // Lisätään tervetuliaisilmoitus ja feikki-kaveripyyntö
-    setTimeout(() => addNotification("Tervetuloa takaisin! Tämän päivän tavoite: +30 ELO.", 'info'), 1000);
-    setTimeout(() => addNotification("Kaveripyyntö: 'm0NESY' haluaa lisätä sinut.", 'friend'), 3000);
+    setTimeout(() => addNotification("Tervetuloa takaisin! Tavoite: +30 ELO.", 'info'), 1000);
   };
   
-  const handleLogout = () => { setProfileVisible(false); setIsLoggedIn(false); setMyProfileData(null); setSearchedProfileData(null); };
+  const handleLogout = async () => { 
+    setProfileVisible(false); 
+    setIsLoggedIn(false); 
+    setMyProfileData(null); 
+    // Tyhjennetään profiilidata muistista, mutta jätetään XP talteen (valinnainen)
+    await AsyncStorage.removeItem('myProfileData');
+  };
 
   const fetchCompareData = () => {
     if (searchName.length === 0) return;
@@ -326,7 +349,6 @@ export default function App() {
       setCompletedDrills(completedDrills.filter(item => item !== id)); 
     } else {
       setCompletedDrills([...completedDrills, id]);
-      // XP Palkinto treenistä
       gainXp(10);
       addNotification("Treeni suoritettu! (+10 XP)", 'success');
     }
@@ -366,9 +388,9 @@ export default function App() {
          Alert.alert('Ottelu hävitty', 'Tällä kertaa ei tullut voittoa. Jatka harjoittelua!');
          addNotification(`Ottelu hävitty (${finalEloChange} ELO)`, 'info');
       } else {
-         Alert.alert('Voitto!', `Sait +${finalEloChange} ELO. Muista myös treenata coachin ohjeilla!`);
+         Alert.alert('Voitto!', `Sait +${finalEloChange} ELO.`);
          addNotification(`Otteluvoitto! (+${finalEloChange} ELO)`, 'success');
-         gainXp(20); // Pienempi XP jos ei treenannut
+         gainXp(20); 
       }
     }, 1000);
   };
@@ -380,24 +402,18 @@ export default function App() {
       <View style={styles.topBar}>
         <Text style={styles.header}>CS2 <Text style={{color: '#ff5500'}}>COACH</Text></Text>
         <View style={{flexDirection: 'row'}}>
-          {/* NOTIFICATION BUTTON */}
           <TouchableOpacity style={[styles.profileButton, {marginRight: 10}]} onPress={() => setNotifVisible(true)}>
              <Text style={styles.profileIcon}>🔔</Text>
              {notifications.length > 0 && <View style={styles.redDot} />}
           </TouchableOpacity>
-          {/* PROFILE BUTTON */}
-          <TouchableOpacity style={styles.profileButton} onPress={() => setProfileVisible(true)}>
-             <Text style={styles.profileIcon}>👤</Text>
-          </TouchableOpacity>
+          <TouchableOpacity style={styles.profileButton} onPress={() => setProfileVisible(true)}><Text style={styles.profileIcon}>👤</Text></TouchableOpacity>
         </View>
       </View>
-
       <View style={styles.contentArea}>
         {currentTab === 'stats' && <StatsView myData={myProfileData} searchedData={searchedProfileData} searchName={searchName} setSearchName={setSearchName} fetchCompareData={fetchCompareData} loading={loading} addRecommendationToDrills={addRecommendationToDrills} clearSearch={() => { setSearchedProfileData(null); setSearchName(''); }} aiDrillAdded={aiDrillAdded} simulateMatch={simulateMatch} />}
         {currentTab === 'training' && <TrainingView drills={drills} completedDrills={completedDrills} toggleDrill={toggleDrill} newDrillTitle={newDrillTitle} setNewDrillTitle={setNewDrillTitle} addNewDrill={addNewDrill} />}
         {currentTab === 'news' && <NewsView />}
       </View>
-
       <View style={styles.bottomNav}>
         <TouchableOpacity style={styles.navItem} onPress={() => setCurrentTab('stats')}><Text style={[styles.navText, currentTab === 'stats' && styles.navTextActive]}>📊 STATS</Text></TouchableOpacity>
         <View style={styles.navDivider} />
@@ -405,11 +421,9 @@ export default function App() {
         <View style={styles.navDivider} />
         <TouchableOpacity style={styles.navItem} onPress={() => setCurrentTab('news')}><Text style={[styles.navText, currentTab === 'news' && styles.navTextActive]}>📰 NEWS</Text></TouchableOpacity>
       </View>
-      
       <ProfileModal visible={profileVisible} onClose={() => setProfileVisible(false)} onLogout={handleLogout} myData={myProfileData} appStats={appStats} />
       <NotificationModal visible={notifVisible} onClose={() => setNotifVisible(false)} notifications={notifications} />
       <CelebrationModal visible={celebrationVisible} onClose={() => setCelebrationVisible(false)} title={celebrationData.title} message={celebrationData.message} reward={celebrationData.reward} />
-      
       <StatusBar style="light" />
     </View>
   );
@@ -429,8 +443,6 @@ const styles = StyleSheet.create({
   navText: { color: '#666', fontWeight: 'bold', fontSize: 12 },
   navTextActive: { color: '#ff5500' },
   navDivider: { width: 1, backgroundColor: '#333' },
-  
-  // Login
   loginContainer: { flex: 1, backgroundColor: '#121212', alignItems: 'center', justifyContent: 'center', padding: 20 },
   loginContent: { width: '100%', maxWidth: 400, alignItems: 'center' },
   loginHeader: { fontSize: 48, fontWeight: '900', color: '#fff', letterSpacing: 2, marginBottom: 10 },
@@ -438,22 +450,16 @@ const styles = StyleSheet.create({
   spacer: { height: 50 },
   loginButton: { width: '100%', padding: 18, borderRadius: 8, alignItems: 'center', marginBottom: 15, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
   loginButtonText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
-
-  // XP System
   xpContainer: { width: '100%', marginBottom: 20 },
   xpLabel: { color: '#ffd700', fontSize: 12, fontWeight: 'bold' },
   xpBarBg: { height: 10, backgroundColor: '#333', borderRadius: 5, overflow: 'hidden' },
   xpBarFill: { height: '100%', backgroundColor: '#ffd700' },
-
-  // Notification Modal
   notificationPanel: { position: 'absolute', top: 100, right: 20, width: 300, backgroundColor: '#252525', borderRadius: 10, padding: 15, borderWidth: 1, borderColor: '#444', maxHeight: 400 },
   notifHeader: { color: '#fff', fontWeight: 'bold', fontSize: 16, marginBottom: 10, borderBottomWidth: 1, borderBottomColor: '#444', paddingBottom: 5 },
   notifItem: { flexDirection: 'row', marginBottom: 10, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#333' },
   notifIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
   notifText: { color: '#ddd', fontSize: 13, marginBottom: 2 },
   notifTime: { color: '#666', fontSize: 10 },
-
-  // General Components
   searchRow: { flexDirection: 'row', marginBottom: 20, alignItems: 'center' },
   inputSmall: { flex: 1, backgroundColor: '#1e1e1e', color: '#fff', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#333', marginRight: 10 },
   buttonSmall: { backgroundColor: '#333', paddingHorizontal: 15, justifyContent: 'center', borderRadius: 8, height: 45 },
@@ -534,6 +540,7 @@ const styles = StyleSheet.create({
   avatarText: { color: '#fff', fontSize: 24, fontWeight: 'bold' },
   profileName: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
   profileStatus: { color: '#4caf50', fontSize: 12 },
+  divider: { height: 1, backgroundColor: '#333', width: '100%', marginVertical: 10 },
   menuItem: { paddingVertical: 15, width: '100%' },
   menuText: { color: '#ddd', fontSize: 16 },
   logoutText: { color: '#ff4444', fontWeight: 'bold', textAlign: 'center' },
